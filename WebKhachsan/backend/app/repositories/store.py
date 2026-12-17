@@ -352,65 +352,182 @@ class AppStore:
         self._append_sync_log(profile.id, "Cập nhật tham số PMS/RMS", next_state, decision)
         return next_state, decision
 
+    def build_scenario_definitions(self, profile: HotelDatasetProfile) -> list[dict]:
+        cap = profile.capacity
+        bias_low = 300000.0 if profile.currency.upper() == "VND" else 12.0
+        rem_slide8 = max(5, cap - round(cap * profile.pre_t30_ratio))
+        rem_slide5 = max(5, round(cap * 0.293))
+        rem_scarce = max(3, round(cap * 0.08))
+        rem_rush = max(2, round(cap * 0.06))
+        rem_group = max(4, round(cap * 0.14))
+        rem_low = max(10, round(cap * 0.53))
+
+        return [
+            {
+                "id": "slide8",
+                "title": "Mặc định chuẩn (30 ngày trước)",
+                "badge": "Cân bằng",
+                "category": "normal",
+                "story": "Trạng thái khởi đầu T-30 với lượng phòng trống cân bằng theo dữ liệu lịch sử khách sạn.",
+                "expected_insight": "Mở bán toàn bộ các kênh nhưng vẫn giữ biên bảo vệ linh hoạt cho khách đặt muộn giá cao.",
+                "label": "Kịch bản Chuẩn (T-30)",
+                "state": HotelState(
+                    dataset_id=profile.id,
+                    total_rooms=cap,
+                    remaining_rooms=rem_slide8,
+                    days_left=30,
+                    demand_scale=1.0,
+                    elasticity=1.0,
+                    occupancy_bias=0.0,
+                    active_policy="dp_pricing",
+                ),
+            },
+            {
+                "id": "slide5",
+                "title": "Phân tầng bảo vệ phòng (EMSR-b)",
+                "badge": "EMSR-b",
+                "category": "normal",
+                "story": "Áp dụng mô hình EMSR-b cổ điển khi lượng phòng trống còn khoảng 29% tổng công suất.",
+                "expected_insight": "Đặt giới hạn booking limit rõ ràng cho từng phân khúc theo thứ tự giá Net giảm dần.",
+                "label": f"Kịch bản EMSR-b ({rem_slide5} phòng, T-30)",
+                "state": HotelState(
+                    dataset_id=profile.id,
+                    total_rooms=cap,
+                    remaining_rooms=rem_slide5,
+                    days_left=30,
+                    demand_scale=1.0,
+                    elasticity=1.0,
+                    occupancy_bias=0.0,
+                    active_policy="emsrb",
+                ),
+            },
+            {
+                "id": "scarce",
+                "title": "Cao điểm Lễ 30/4 cháy phòng (+30% cầu)",
+                "badge": "Cao điểm",
+                "category": "peak",
+                "story": "Nhu cầu tăng 30% trong dịp lễ lớn, khách sạn chỉ còn ~8% phòng trống trước ngày nhận 18 ngày.",
+                "expected_insight": "RMS tự động khóa các kênh giá thấp (Corporate/Đoàn) và đẩy hệ số giá lên mạnh.",
+                "label": f"Kịch bản Cháy phòng ({rem_scarce} phòng, +30% cầu)",
+                "state": HotelState(
+                    dataset_id=profile.id,
+                    total_rooms=cap,
+                    remaining_rooms=rem_scarce,
+                    days_left=18,
+                    demand_scale=1.3,
+                    elasticity=1.0,
+                    occupancy_bias=0.0,
+                    active_policy="dp_pricing",
+                ),
+            },
+            {
+                "id": "last_minute_rush",
+                "title": "Sát giờ G (Còn 3 ngày · Khan hiếm cực độ)",
+                "badge": "Khẩn cấp",
+                "category": "critical",
+                "story": "Chỉ còn 3 ngày tới đêm nhận phòng, tồn kho cực khan hiếm (~6%) trong khi cầu tăng 40%.",
+                "expected_insight": "Giá sàn giữ phòng Δ vọt lên rất cao, chỉ ưu tiên Direct / OTA cao cấp với hệ số tối đa.",
+                "label": f"Kịch bản Sát giờ G ({rem_rush} phòng, T-3)",
+                "state": HotelState(
+                    dataset_id=profile.id,
+                    total_rooms=cap,
+                    remaining_rooms=rem_rush,
+                    days_left=3,
+                    demand_scale=1.4,
+                    elasticity=0.9,
+                    occupancy_bias=0.0,
+                    active_policy="dp_pricing",
+                ),
+            },
+            {
+                "id": "group_block",
+                "title": "Sốc khách đoàn & Hội nghị MICE (+50% cầu)",
+                "badge": "Sự kiện MICE",
+                "category": "peak",
+                "story": "Thành phố có hội nghị lớn, cầu tăng 50% trước T-12 trong khi quỹ phòng trống chỉ còn 14%.",
+                "expected_insight": "Quy hoạch động (DP) tính giá trị biên Δ để lọc bớt đoàn giá thấp, giữ phòng cho khách lẻ trả cao.",
+                "label": f"Kịch bản Sốc MICE ({rem_group} phòng, +50% cầu)",
+                "state": HotelState(
+                    dataset_id=profile.id,
+                    total_rooms=cap,
+                    remaining_rooms=rem_group,
+                    days_left=12,
+                    demand_scale=1.5,
+                    elasticity=1.0,
+                    occupancy_bias=0.0,
+                    active_policy="dp",
+                ),
+            },
+            {
+                "id": "low_season",
+                "title": "Mùa thấp điểm kích cầu (-30% cầu)",
+                "badge": "Thấp điểm",
+                "category": "low",
+                "story": "Công suất trống >50% và nhu cầu giảm 30%; hệ thống ưu tiên tăng tỉ lệ lấp đầy thay vì giữ giá cao.",
+                "expected_insight": "Mở bán rộng rãi toàn bộ 5 phân khúc và hạ nhẹ hệ số giá để lấp đầy phòng trống.",
+                "label": f"Kịch bản Thấp điểm ({rem_low} phòng)",
+                "state": HotelState(
+                    dataset_id=profile.id,
+                    total_rooms=cap,
+                    remaining_rooms=rem_low,
+                    days_left=30,
+                    demand_scale=0.7,
+                    elasticity=1.2,
+                    occupancy_bias=bias_low,
+                    active_policy="dp_pricing",
+                ),
+            },
+        ]
+
+    def list_evaluated_scenarios(self, dataset_id: str | None = None) -> list[dict]:
+        profile = self.get_active_profile(dataset_id)
+        items = []
+        for s in self.build_scenario_definitions(profile):
+            st: HotelState = s["state"]
+            dec = evaluate_rms_decision(profile, st)
+            occ_pct = round(((st.total_rooms - st.remaining_rooms) / max(1, st.total_rooms)) * 100, 1)
+            items.append(
+                {
+                    "id": s["id"],
+                    "title": s["title"],
+                    "badge": s["badge"],
+                    "category": s["category"],
+                    "story": s["story"],
+                    "expected_insight": s["expected_insight"],
+                    "state": st,
+                    "occupancy_pct": occ_pct,
+                    "open_segments_count": dec.open_segments_count,
+                    "closed_segments_count": dec.closed_segments_count,
+                    "headline_multiplier": dec.headline_multiplier,
+                    "shadow_price": dec.shadow_price,
+                    "expected_future_revenue": dec.expected_future_revenue,
+                    "summary_command_1": dec.summary_command_1,
+                    "summary_command_2": dec.summary_command_2,
+                    "segments": [
+                        {
+                            "segment_id": seg.segment_id,
+                            "short_name": seg.short_name,
+                            "is_open": seg.is_open,
+                            "multiplier": seg.multiplier,
+                            "dynamic_net_price": seg.dynamic_net_price,
+                            "booking_limit": seg.booking_limit,
+                        }
+                        for seg in dec.segments
+                    ],
+                }
+            )
+        return items
+
     def apply_preset(
         self,
         preset: str,
         dataset_id: str | None = None,
     ) -> tuple[HotelState, RmsDecision]:
         profile = self.get_active_profile(dataset_id)
-        cap = profile.capacity
-        if preset == "slide8":
-            rem = max(5, cap - round(cap * profile.pre_t30_ratio))
-            next_state = HotelState(
-                dataset_id=profile.id,
-                total_rooms=cap,
-                remaining_rooms=rem,
-                days_left=30,
-                demand_scale=1.0,
-                elasticity=1.0,
-                occupancy_bias=0.0,
-                active_policy="dp_pricing",
-            )
-            label = "Kịch bản Chuẩn (T-30)"
-        elif preset == "slide5":
-            rem = max(5, round(cap * 0.293))
-            next_state = HotelState(
-                dataset_id=profile.id,
-                total_rooms=cap,
-                remaining_rooms=rem,
-                days_left=30,
-                demand_scale=1.0,
-                elasticity=1.0,
-                occupancy_bias=0.0,
-                active_policy="emsrb",
-            )
-            label = f"Kịch bản EMSR-b ({rem} phòng, T-30)"
-        elif preset == "scarce":
-            rem = max(3, round(cap * 0.08))
-            next_state = HotelState(
-                dataset_id=profile.id,
-                total_rooms=cap,
-                remaining_rooms=rem,
-                days_left=18,
-                demand_scale=1.3,
-                elasticity=1.0,
-                occupancy_bias=0.0,
-                active_policy="dp_pricing",
-            )
-            label = f"Kịch bản Cháy phòng ({rem} phòng, +30% cầu)"
-        else:
-            rem = max(10, round(cap * 0.53))
-            next_state = HotelState(
-                dataset_id=profile.id,
-                total_rooms=cap,
-                remaining_rooms=rem,
-                days_left=30,
-                demand_scale=0.7,
-                elasticity=1.0,
-                occupancy_bias=0.0,
-                active_policy="fcfs",
-            )
-            label = f"Kịch bản Thấp điểm ({rem} phòng)"
+        scenarios = {s["id"]: s for s in self.build_scenario_definitions(profile)}
+        chosen = scenarios.get(preset, scenarios["low_season"])
+        next_state: HotelState = chosen["state"].model_copy()
+        label: str = chosen["label"]
 
         self.states[profile.id] = next_state
         decision = evaluate_rms_decision(profile, next_state)

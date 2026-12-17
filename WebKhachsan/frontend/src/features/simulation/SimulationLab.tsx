@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Play, RefreshCw, TrendingUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Play, RefreshCw, TrendingUp } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { apiClient } from '../../api/client';
+import { CollapsibleSection } from '../../shared/components/CollapsibleSection';
 import type {
   HotelDatasetProfile,
   SimulationRequest,
@@ -36,6 +37,7 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
   const [simData, setSimData] = useState<SimulationResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [showAdvancedParams, setShowAdvancedParams] = useState<boolean>(false);
 
   // Sync default capacity when active hotel dataset changes
   useEffect(() => {
@@ -85,17 +87,10 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
         <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-center">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Mô phỏng Monte Carlo trên dữ liệu: {activeProfile.name}
+              So sánh 5 Mô hình cho {activeProfile.name}
             </h2>
             <p className="text-xs text-slate-500">
-              Thực thi trên Python NumPy/SciPy với chuỗi khách dùng chung (seed={req.seed}) ·{' '}
-              {simData ? (
-                <span className="font-mono font-semibold text-indigo-700">
-                  {simData.elapsed_ms} ms
-                </span>
-              ) : (
-                'Đang tính...'
-              )}
+              Mô phỏng {req.nights} đêm kinh doanh để xem cách bán nào mang lại doanh thu cao nhất.
             </p>
           </div>
 
@@ -157,76 +152,109 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
           </div>
         </div>
 
-        {/* Sliders */}
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
-              <span>Số đêm mô phỏng</span>
-              <span className="font-mono font-bold">{req.nights} đêm</span>
-            </div>
-            <input
-              type="range"
-              min={50}
-              max={500}
-              step={50}
-              value={req.nights}
-              onChange={(e) => setReq({ ...req, nights: Number(e.target.value) })}
-              className="w-full accent-indigo-600"
-            />
-          </div>
-
-          <div>
-            <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
-              <span>Cú sốc nhu cầu</span>
-              <span className="font-mono font-bold">
-                {Math.round(req.demand_scale * 100)}%
+        {/* Quick Result Banner + Collapsible Technical Sliders */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          {bestResult ? (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-950">
+              <Play className="h-3.5 w-3.5 text-emerald-600" />
+              <span>
+                Kết luận nhanh: <strong>{bestResult.label}</strong> đạt doanh thu cao nhất (
+                <strong>{formatMoney(bestResult.avg_last30_revenue, currency, 0)}/đêm</strong>,{' '}
+                <strong>+{bestResult.delta_vs_fcfs_pct.toFixed(2)}%</strong> so với bán tự do).
               </span>
             </div>
-            <input
-              type="range"
-              min={0.7}
-              max={1.8}
-              step={0.1}
-              value={req.demand_scale}
-              onChange={(e) => setReq({ ...req, demand_scale: Number(e.target.value) })}
-              className="w-full accent-indigo-600"
-            />
-          </div>
+          ) : (
+            <span className="text-xs text-slate-500">Đang tính toán kết quả...</span>
+          )}
 
-          <div>
-            <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
-              <span>Sức chứa (C)</span>
-              <span className="font-mono font-bold">
-                {req.capacity ?? activeProfile.capacity} phòng
-              </span>
-            </div>
-            <input
-              type="range"
-              min={minCap}
-              max={maxCap}
-              step={5}
-              value={req.capacity ?? activeProfile.capacity}
-              onChange={(e) => setReq({ ...req, capacity: Number(e.target.value) })}
-              className="w-full accent-indigo-600"
-            />
-          </div>
-
-          <div>
-            <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
-              <span>Độ co giãn giá (ε)</span>
-              <span className="font-mono font-bold">{req.elasticity.toFixed(1)}</span>
-            </div>
-            <input
-              type="range"
-              min={0.5}
-              max={2.0}
-              step={0.1}
-              value={req.elasticity}
-              onChange={(e) => setReq({ ...req, elasticity: Number(e.target.value) })}
-              className="w-full accent-indigo-600"
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdvancedParams((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            {showAdvancedParams ? (
+              <>
+                Ẩn tham số nâng cao <ChevronUp className="h-3.5 w-3.5" />
+              </>
+            ) : (
+              <>
+                Tùy chỉnh tham số nâng cao <ChevronDown className="h-3.5 w-3.5" />
+              </>
+            )}
+          </button>
         </div>
+
+        {showAdvancedParams && (
+          <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
+                <span>Số đêm mô phỏng</span>
+                <span className="font-mono font-bold">{req.nights} đêm</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={500}
+                step={50}
+                value={req.nights}
+                onChange={(e) => setReq({ ...req, nights: Number(e.target.value) })}
+                className="w-full accent-indigo-600"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
+                <span>Cú sốc nhu cầu</span>
+                <span className="font-mono font-bold">
+                  {Math.round(req.demand_scale * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.7}
+                max={1.8}
+                step={0.1}
+                value={req.demand_scale}
+                onChange={(e) => setReq({ ...req, demand_scale: Number(e.target.value) })}
+                className="w-full accent-indigo-600"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
+                <span>Sức chứa (C)</span>
+                <span className="font-mono font-bold">
+                  {req.capacity ?? activeProfile.capacity} phòng
+                </span>
+              </div>
+              <input
+                type="range"
+                min={minCap}
+                max={maxCap}
+                step={5}
+                value={req.capacity ?? activeProfile.capacity}
+                onChange={(e) => setReq({ ...req, capacity: Number(e.target.value) })}
+                className="w-full accent-indigo-600"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
+                <span>Độ co giãn giá (ε)</span>
+                <span className="font-mono font-bold">{req.elasticity.toFixed(1)}</span>
+              </div>
+              <input
+                type="range"
+                min={0.5}
+                max={2.0}
+                step={0.1}
+                value={req.elasticity}
+                onChange={(e) => setReq({ ...req, elasticity: Number(e.target.value) })}
+                className="w-full accent-indigo-600"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -235,31 +263,30 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
         </div>
       )}
 
-      {/* Results Table + Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
-              So sánh 5 Phương pháp (30 ngày cuối / đêm)
-            </h3>
-            {bestResult && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                <Play className="h-3 w-3" />
-                Tốt nhất: {bestResult.label} (+{bestResult.delta_vs_fcfs_pct.toFixed(2)}%)
-              </span>
-            )}
-          </div>
+      {/* Main 5-Model Comparison Card (Table + Bar Chart side-by-side) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-900">
+            So sánh doanh thu &amp; lấp đầy giữa 5 cách bán phòng
+          </h3>
+          {bestResult && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+              <Play className="h-3 w-3" />
+              Tốt nhất: {bestResult.label} (+{bestResult.delta_vs_fcfs_pct.toFixed(2)}%)
+            </span>
+          )}
+        </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 lg:col-span-7">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600">
                 <tr>
                   <th className="px-3 py-2.5">Phương pháp</th>
-                  <th className="px-3 py-2.5">Giá bán</th>
-                  <th className="px-3 py-2.5 text-right">Doanh thu / đêm</th>
-                  <th className="px-3 py-2.5 text-right">Lấp đầy</th>
-                  <th className="px-3 py-2.5 text-right">ADR thực nhận</th>
-                  <th className="px-3 py-2.5 text-right">So với FCFS</th>
+                  <th className="px-3 py-2.5">Cách tính giá</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">Doanh thu / đêm</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">Lấp đầy</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">So với FCFS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -269,16 +296,13 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
                     <tr key={r.policy} className={isBest ? 'bg-emerald-50/50' : 'bg-white'}>
                       <td className="px-3 py-2.5 font-semibold text-slate-900">{r.label}</td>
                       <td className="px-3 py-2.5 text-slate-600">{r.pricing_mode}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900">
+                      <td className="px-3 py-2.5 text-right font-mono font-bold whitespace-nowrap text-slate-900">
                         {formatMoney(r.avg_last30_revenue, currency, 0)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-slate-700">
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-700">
                         {r.avg_occupancy_pct.toFixed(1)}%
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-slate-700">
-                        {formatMoney(r.avg_adr_net, currency, 1)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold">
+                      <td className="px-3 py-2.5 text-right font-mono font-bold whitespace-nowrap">
                         {r.policy === 'fcfs' ? (
                           <span className="text-slate-400">mốc</span>
                         ) : (
@@ -299,7 +323,7 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
             </table>
           </div>
 
-          <div className="mt-4 h-56 w-full">
+          <div className="h-56 w-full lg:col-span-5">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={results} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -325,64 +349,71 @@ export function SimulationLab({ activeProfile }: SimulationLabProps) {
             </ResponsiveContainer>
           </div>
         </div>
+      </div>
 
-        {/* Frontier */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
-          <div className="mb-2 flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-indigo-600" />
-            <h3 className="text-sm font-bold text-slate-900">
-              Đường biên Doanh thu vs Lấp đầy (Slide 11)
-            </h3>
+      {/* Collapsible Frontier & Technical Calibration Details */}
+      <CollapsibleSection
+        title="Phân tích chuyên sâu: Đường biên Doanh thu – Lấp đầy & Tham số hiệu chỉnh"
+        subtitle="Mở ra để xem đường đánh đổi Doanh thu vs Lấp đầy và chi tiết tham số gốc"
+        defaultOpen={false}
+      >
+        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <div className="mb-2 flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-indigo-600" />
+              <h4 className="text-xs font-bold text-slate-900">
+                Đường biên Doanh thu vs Lấp đầy (Slide 11)
+              </h4>
+            </div>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={frontier} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis
+                    dataKey="occupancy_pct"
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tickFormatter={(v) => `${v}%`}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}%`}
+                  />
+                  <Tooltip
+                    formatter={(val) => [
+                      `${Number(val) > 0 ? '+' : ''}${Number(val).toFixed(2)}%`,
+                      'Doanh thu vs FCFS',
+                    ]}
+                    labelFormatter={(lbl) => `Lấp đầy: ${lbl}%`}
+                    contentStyle={{ fontSize: '12px', borderRadius: '8px' }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="revenue_delta_pct"
+                    stroke="#4f46e5"
+                    strokeWidth={2.5}
+                    dot={{ r: 4, fill: '#4f46e5' }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-          <p className="mb-4 text-xs text-slate-500">
-            Dịch chuyển ngưỡng Δ để lựa chọn giữa tăng doanh thu tối đa hoặc tăng tỉ lệ lấp đầy phòng cho {activeProfile.name}.
-          </p>
 
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={frontier} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="occupancy_pct"
-                  tick={{ fontSize: 11, fill: '#64748b' }}
-                  tickFormatter={(v) => `${v}%`}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748b' }}
-                  tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}%`}
-                />
-                <Tooltip
-                  formatter={(val) => [
-                    `${Number(val) > 0 ? '+' : ''}${Number(val).toFixed(2)}%`,
-                    'Doanh thu vs FCFS',
-                  ]}
-                  labelFormatter={(lbl) => `Lấp đầy: ${lbl}%`}
-                  contentStyle={{ fontSize: '12px', borderRadius: '8px' }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="revenue_delta_pct"
-                  stroke="#4f46e5"
-                  strokeWidth={2.5}
-                  dot={{ r: 4, fill: '#4f46e5' }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="mt-4 space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            <div className="font-semibold text-slate-800">
+          <div className="space-y-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-600 lg:col-span-5">
+            <div className="font-bold text-slate-800">
               Tham số hiệu chỉnh từ dữ liệu {activeProfile.name}:
             </div>
             <p>
               • Đã đặt trước T-30: <strong>{(activeProfile.pre_t30_ratio * 100).toFixed(1)}%</strong> ({Math.round((req.capacity ?? activeProfile.capacity) * activeProfile.pre_t30_ratio)}/{req.capacity ?? activeProfile.capacity} phòng).
             </p>
             <p>
-              • Cầu kỳ vọng 30 ngày cuối (mức 100%): <strong>{activeProfile.expected_last30_demand} phòng/đêm</strong>.
+              • Cầu kỳ vọng 30 ngày cuối: <strong>{activeProfile.expected_last30_demand} phòng/đêm</strong>.
+            </p>
+            <p>
+              • Hạt giống mô phỏng ngẫu nhiên: <strong>seed={req.seed}</strong>.
             </p>
           </div>
         </div>
-      </div>
+      </CollapsibleSection>
     </div>
   );
 }

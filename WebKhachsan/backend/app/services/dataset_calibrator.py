@@ -100,6 +100,54 @@ DEFAULT_CHANNELS: list[ChannelConfig] = [
 ]
 
 
+_MONTH_MAP: dict[str, int] = {
+    "january": 1, "jan": 1, "1": 1, "01": 1,
+    "february": 2, "feb": 2, "2": 2, "02": 2,
+    "march": 3, "mar": 3, "3": 3, "03": 3,
+    "april": 4, "apr": 4, "4": 4, "04": 4,
+    "may": 5, "5": 5, "05": 5,
+    "june": 6, "jun": 6, "6": 6, "06": 6,
+    "july": 7, "jul": 7, "7": 7, "07": 7,
+    "august": 8, "aug": 8, "8": 8, "08": 8,
+    "september": 9, "sep": 9, "sept": 9, "9": 9, "09": 9,
+    "october": 10, "oct": 10, "10": 10,
+    "november": 11, "nov": 11, "11": 11,
+    "december": 12, "dec": 12, "12": 12,
+}
+
+
+def _parse_month_value(raw: object) -> int | None:
+    s = str(raw or "").strip().lower()
+    if not s or s == "nan":
+        return None
+    if s in _MONTH_MAP:
+        return _MONTH_MAP[s]
+    for prefix in ("tháng ", "thang "):
+        if s.startswith(prefix):
+            s = s[len(prefix):].strip()
+    try:
+        m = int(float(s))
+        return m if 1 <= m <= 12 else None
+    except ValueError:
+        return None
+
+
+def _extract_months(df: pd.DataFrame) -> pd.Series | None:
+    cols = list(df.columns)
+    month_col = _pick_column(cols, ["arrival_date_month", "month", "thang"])
+    if month_col:
+        parsed = df[month_col].map(_parse_month_value)
+        if parsed.notna().any():
+            return parsed
+
+    date_col = _pick_column(cols, ["arrival_date", "check_in", "checkin", "date", "ngay_den"])
+    if date_col:
+        dt = pd.to_datetime(df[date_col], errors="coerce")
+        if dt.notna().any():
+            return dt.dt.month
+    return None
+
+
 def _pick_column(columns: list[str], candidates: list[str]) -> str | None:
     lower_map = {c.strip().lower(): c for c in columns}
     for cand in candidates:
@@ -175,11 +223,33 @@ def calibrate_csv_bytes(
         if rooms_col
         else 1
     )
+    extracted_months = _extract_months(df)
+    work["month"] = extracted_months if extracted_months is not None else np.nan
 
     canceled_rows = int((work["canceled"] == 1).sum())
     valid = work[(work["canceled"] == 0) & (work["price"] > 0)].copy()
     if valid.empty:
         raise ValueError("Không có dòng đặt phòng hợp lệ (chưa hủy và giá > 0).")
+
+    month_series = valid["month"].dropna()
+    month_rooms: dict[int, float] = {}
+    if not month_series.empty:
+        valid_with_m = valid.loc[month_series.index]
+        grouped = valid_with_m.groupby(valid_with_m["month"].astype(int))["rooms"].sum()
+        for m_val, r_sum in grouped.items():
+            if 1 <= int(m_val) <= 12:
+                month_rooms[int(m_val)] = float(r_sum)
+
+    months_covered = len(month_rooms)
+    monthly_booking_counts = {int(m): int(round(v)) for m, v in sorted(month_rooms.items())}
+    if months_covered >= 6:
+        avg_rooms = max(1.0, sum(month_rooms.values()) / months_covered)
+        monthly_demand_index = {
+            int(m): round(float(np.clip(v / avg_rooms, 0.55, 1.65)), 2)
+            for m, v in sorted(month_rooms.items())
+        }
+    else:
+        monthly_demand_index = {}
 
     # Keep small preview of original CSV rows
     sample_df = df.head(8).fillna("")
@@ -284,6 +354,9 @@ def calibrate_csv_bytes(
         segments=seg_stats,
         daily_lambdas=daily_lambdas,
         sample_rows=sample_rows,
+        months_covered=months_covered,
+        monthly_demand_index=monthly_demand_index,
+        monthly_booking_counts=monthly_booking_counts,
     )
 
 

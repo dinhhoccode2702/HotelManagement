@@ -258,6 +258,141 @@ export interface AdminOverviewResponse {
   hotels: AdminHotelSummary[];
 }
 
+export interface ChatAction {
+  label: string;
+  path: string;
+  variant: 'primary' | 'secondary' | string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | string;
+  text: string;
+  timestamp: string;
+  actions: ChatAction[];
+  suggestions: string[];
+}
+
+export interface ChatConsultRequest {
+  message: string;
+  active_hotel_id?: string;
+  check_in: string;
+  check_out: string;
+  adults: number;
+  children: number;
+  rooms: number;
+  is_business_trip: boolean;
+}
+
+export interface ChatConsultResponse {
+  user_message: ChatMessage;
+  reply: ChatMessage;
+}
+
+export type ScenarioPresetId =
+  | 'slide8'
+  | 'slide5'
+  | 'scarce'
+  | 'last_minute_rush'
+  | 'group_block'
+  | 'low_season';
+
+export interface TestScenarioSegmentPreview {
+  segment_id: SegmentId;
+  short_name: string;
+  is_open: boolean;
+  multiplier: number;
+  dynamic_net_price: number;
+  booking_limit: number;
+}
+
+export interface TestScenarioItem {
+  id: ScenarioPresetId;
+  title: string;
+  badge: string;
+  category: 'normal' | 'peak' | 'critical' | 'low';
+  story: string;
+  expected_insight: string;
+  state: HotelState;
+  occupancy_pct: number;
+  open_segments_count: number;
+  closed_segments_count: number;
+  headline_multiplier: number;
+  shadow_price: number;
+  expected_future_revenue: number;
+  summary_command_1: string;
+  summary_command_2: string;
+  segments: TestScenarioSegmentPreview[];
+}
+
+export interface TestScenariosResponse {
+  dataset_id: string;
+  hotel_name: string;
+  currency: string;
+  scenarios: TestScenarioItem[];
+}
+
+export type SeasonTier = 'low' | 'shoulder' | 'peak' | 'super_peak';
+
+export interface SeasonalMonthSummary {
+  month: number;
+  month_label: string;
+  note: string;
+  bookings_count?: number | null;
+  season_tier: SeasonTier;
+  season_label: string;
+  recommended_policy: PolicyId;
+  recommended_policy_label: string;
+  secondary_policy: PolicyId;
+  secondary_policy_label: string;
+  expected_lift_range: string;
+  headline_reason: string;
+  demand_scale: number;
+  expected_occupancy_pct: number;
+}
+
+export interface SeasonalRecommendationDetail {
+  month: number;
+  target_date: string;
+  holiday_note: string | null;
+  seasonal_note: string;
+  season_tier: SeasonTier;
+  season_label: string;
+  recommended_policy: PolicyId;
+  recommended_policy_label: string;
+  secondary_policy: PolicyId;
+  secondary_policy_label: string;
+  expected_lift_range: string;
+  headline_reason: string;
+  demand_scale: number;
+  expected_occupancy_pct: number;
+  suggested_remaining_rooms: number;
+  suggested_days_left: number;
+  suggested_demand_scale: number;
+  suggested_occupancy_bias: number;
+  preview_multiplier: number;
+  preview_shadow_price: number;
+  preview_open_segments: number;
+  preview_expected_revenue: number;
+  reasons: string[];
+  action_checklist: string[];
+}
+
+export interface SeasonalAdvisorResponse {
+  dataset_id: string;
+  hotel_name: string;
+  location: string;
+  currency: string;
+  seasonality_profile_label: string;
+  data_source: 'empirical_csv' | 'regional_reference';
+  data_source_label: string;
+  months_covered: number;
+  selected_month: number;
+  selected_date: string;
+  months: SeasonalMonthSummary[];
+  recommendation: SeasonalRecommendationDetail;
+}
+
 export const POLICY_META: Record<
   PolicyId,
   { label: string; shortLabel: string; pricingMode: string; summary: string }

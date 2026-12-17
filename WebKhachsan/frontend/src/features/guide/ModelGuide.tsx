@@ -1,21 +1,30 @@
 import { BookOpen, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
+import { CollapsibleSection } from '../../shared/components/CollapsibleSection';
 import type {
   HotelDatasetProfile,
   HotelState,
   RmsDecision,
 } from '../../shared/types/rms';
 import { formatMoney } from '../../shared/utils/format';
+import {
+  SeasonalAdvisorPanel,
+  type SeasonalApplyPatch,
+} from './SeasonalAdvisorPanel';
 
 interface ModelGuideProps {
   activeProfile: HotelDatasetProfile;
   hotelState: HotelState;
   decision: RmsDecision;
+  onApplySeasonalConfig?: (patch: SeasonalApplyPatch) => Promise<void>;
+  isSyncing?: boolean;
 }
 
 export function ModelGuide({
   activeProfile,
   hotelState,
   decision,
+  onApplySeasonalConfig,
+  isSyncing = false,
 }: ModelGuideProps) {
   const topSeg = decision.segments[0];
   const otaSeg = decision.segments.find((s) => s.segment_id === 'online_ta') ?? topSeg;
@@ -23,7 +32,51 @@ export function ModelGuide({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <SeasonalAdvisorPanel
+        activeProfile={activeProfile}
+        onApplyRecommendation={onApplySeasonalConfig}
+        isApplying={isSyncing}
+      />
+
+      {/* Concise 3-Column Management Recommendations */}
+      <div className="rounded-2xl border border-[#E7DFD5] bg-white p-5 shadow-xs">
+        <div className="mb-3 flex items-center gap-2">
+          <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+          <h3 className="text-sm font-bold text-slate-900">
+            Ba khuyến nghị thực tế cho quản lý khách sạn
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 gap-3 text-xs text-slate-700 md:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-3.5">
+            <div className="font-bold text-slate-900">1. Mùa thấp điểm</div>
+            <p className="mt-1">
+              Cứ bán tự do (FCFS). Còn thừa nhiều phòng thì giữ phòng không có ích.
+            </p>
+          </div>
+          <div className="rounded-xl bg-sky-50 p-3.5">
+            <div className="font-bold text-sky-900">2. Mùa cao điểm</div>
+            <p className="mt-1 text-sky-950">
+              Dùng EMSR-b cập nhật hằng ngày; chốt hạn ngạch đoàn/đại lý và khóa kênh giá thấp khi chạm giới hạn.
+            </p>
+          </div>
+          <div className="rounded-xl bg-emerald-50 p-3.5">
+            <div className="font-bold text-emerald-900">3. Trong 30 ngày cuối</div>
+            <p className="mt-1 text-emerald-950">
+              Dùng bảng giá động theo số phòng còn trống: còn ít phòng thì tăng giá, còn nhiều thì giữ giá gốc.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsible Math Formulas & Research Limitations */}
+      <CollapsibleSection
+        title="Công thức toán học & Giới hạn mô hình nghiên cứu"
+        subtitle="Xem công thức Littlewood, EMSR-b, Quy hoạch động, Định giá động và phạm vi áp dụng"
+        badge="Tài liệu chuyên môn"
+        defaultOpen={false}
+      >
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
@@ -186,6 +239,8 @@ export function ModelGuide({
           </div>
         </div>
       </div>
+        </div>
+      </CollapsibleSection>
     </div>
   );
 }

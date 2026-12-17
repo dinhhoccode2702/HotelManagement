@@ -3,13 +3,19 @@ import type {
   AuthResponse,
   BookingRecord,
   ChannelConfig,
+  ChatConsultRequest,
+  ChatConsultResponse,
+  ChatMessage,
   HotelDatasetProfile,
   HotelState,
   PublicHotelOfferResponse,
   RmsDecision,
+  ScenarioPresetId,
+  SeasonalAdvisorResponse,
   SimulationRequest,
   SimulationResponse,
   SyncLogEntry,
+  TestScenariosResponse,
   UserAccount,
 } from '../shared/types/rms';
 
@@ -152,13 +158,28 @@ export const apiClient = {
   },
 
   applyPmsPreset(
-    preset: 'slide8' | 'slide5' | 'scarce' | 'low_season',
+    preset: ScenarioPresetId,
   ): Promise<{ state: HotelState; decision: RmsDecision }> {
     return request('/pms/preset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ preset }),
     });
+  },
+
+  getPmsScenarios(): Promise<TestScenariosResponse> {
+    return request('/pms/scenarios');
+  },
+
+  getSeasonalAdvisor(params?: {
+    month?: number;
+    target_date?: string;
+  }): Promise<SeasonalAdvisorResponse> {
+    const qs = new URLSearchParams();
+    if (params?.month) qs.set('month', String(params.month));
+    if (params?.target_date) qs.set('target_date', params.target_date);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/rms/seasonal-advisor${suffix}`);
   },
 
   advanceDay(): Promise<{ state: HotelState; decision: RmsDecision }> {
@@ -252,5 +273,22 @@ export const apiClient = {
     sync_logs: SyncLogEntry[];
   }> {
     return request('/admin/audit');
+  },
+
+  // Customer Concierge Chat
+  getChatHistory(): Promise<ChatMessage[]> {
+    return request('/chat/history');
+  },
+
+  sendChatMessage(payload: ChatConsultRequest): Promise<ChatConsultResponse> {
+    return request('/chat/consult', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  clearChatHistory(): Promise<ChatMessage[]> {
+    return request('/chat/history', { method: 'DELETE' });
   },
 };

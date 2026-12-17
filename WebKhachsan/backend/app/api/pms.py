@@ -51,6 +51,20 @@ def apply_pms_preset(
     return {"state": state, "decision": decision}
 
 
+@router.get("/scenarios")
+def list_pms_scenarios(
+    current_user: UserAccount = Depends(require_roles("hotel_owner", "admin")),
+) -> dict:
+    ds_id = _owner_ds(current_user)
+    profile = store.get_active_profile(ds_id)
+    return {
+        "dataset_id": ds_id,
+        "hotel_name": profile.name,
+        "currency": profile.currency,
+        "scenarios": store.list_evaluated_scenarios(ds_id),
+    }
+
+
 @router.post("/advance-day")
 def advance_day(
     current_user: UserAccount = Depends(require_roles("hotel_owner", "admin")),

@@ -1,12 +1,38 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { apiClient, getAuthToken, setAuthToken } from '../api/client';
-import { AdminPortalApp } from '../features/admin/AdminPortalApp';
 import { LoginPage } from '../features/auth/LoginPage';
-import { CustomerPortalApp } from '../features/customer/CustomerPortalApp';
-import { OwnerPortalApp } from '../features/owner/OwnerPortalApp';
 import type { UserAccount } from '../shared/types/rms';
+
+const CustomerPortalApp = lazy(() =>
+  import('../features/customer/CustomerPortalApp').then((m) => ({
+    default: m.CustomerPortalApp,
+  })),
+);
+const OwnerPortalApp = lazy(() =>
+  import('../features/owner/OwnerPortalApp').then((m) => ({
+    default: m.OwnerPortalApp,
+  })),
+);
+const AdminPortalApp = lazy(() =>
+  import('../features/admin/AdminPortalApp').then((m) => ({
+    default: m.AdminPortalApp,
+  })),
+);
+
+function PortalFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#E7DFD5] bg-white px-6 py-4 shadow-xs">
+        <Loader2 className="h-5 w-5 animate-spin text-[#6A1D1D]" />
+        <span className="text-sm font-medium text-[#4B4138]">
+          Đang tải giao diện làm việc...
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export function App() {
   const navigate = useNavigate();
@@ -56,15 +82,17 @@ export function App() {
     return <LoginPage onAuthenticated={setUser} />;
   }
 
-  if (user.role === 'customer') {
-    return <CustomerPortalApp user={user} onLogout={handleLogout} />;
-  }
-
-  if (user.role === 'hotel_owner') {
-    return <OwnerPortalApp user={user} onLogout={handleLogout} />;
-  }
-
-  return <AdminPortalApp user={user} onLogout={handleLogout} />;
+  return (
+    <Suspense fallback={<PortalFallback />}>
+      {user.role === 'customer' ? (
+        <CustomerPortalApp user={user} onLogout={handleLogout} />
+      ) : user.role === 'hotel_owner' ? (
+        <OwnerPortalApp user={user} onLogout={handleLogout} />
+      ) : (
+        <AdminPortalApp user={user} onLogout={handleLogout} />
+      )}
+    </Suspense>
+  );
 }
 
 export default App;

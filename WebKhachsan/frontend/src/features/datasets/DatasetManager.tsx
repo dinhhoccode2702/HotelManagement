@@ -8,6 +8,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { CollapsibleSection } from '../../shared/components/CollapsibleSection';
 import type { HotelDatasetProfile } from '../../shared/types/rms';
 import { formatMoney } from '../../shared/utils/format';
 
@@ -314,7 +315,7 @@ export function DatasetManager({
                 disabled={uploading}
                 className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
               >
-                {uploading ? 'Đang phân tích Pandas & hiệu chỉnh...' : 'Tải lên & Hiệu chỉnh Mô hình'}
+                {uploading ? 'Đang xử lý file CSV...' : 'Tải lên & Cập nhật dữ liệu'}
               </button>
 
               {statusMsg && (
@@ -333,93 +334,99 @@ export function DatasetManager({
         </div>
       </div>
 
-      {/* Calibrated Segments & Raw Sample Rows Preview for Active Hotel */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
-          <div className="mb-3 flex items-center gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
-            <h3 className="text-sm font-bold text-slate-900">
-              Tham số đã hiệu chỉnh từ CSV: {activeProfile.name}
-            </h3>
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600">
-                <tr>
-                  <th className="px-3 py-2">Phân khúc</th>
-                  <th className="px-2 py-2 text-right">Thực nhận</th>
-                  <th className="px-2 py-2 text-right">Đặt trước</th>
-                  <th className="px-2 py-2 text-right">Tỉ trọng</th>
-                  <th className="px-3 py-2 text-right">Cầu 30 ngày cuối</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {activeProfile.segments.map((seg) => (
-                  <tr key={seg.id}>
-                    <td className="px-3 py-2 font-semibold text-slate-800">
-                      {seg.short_name}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono text-slate-900">
-                      {formatMoney(seg.net_price, activeProfile.currency, 1)}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono text-slate-600">
-                      {seg.median_lead_days} ngày
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono text-slate-600">
-                      {seg.share_pct}%
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-indigo-700">
-                      {seg.last30_expected_demand.toFixed(1)} phòng
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
-              Xem trước dữ liệu thô (8 dòng đầu trong CSV)
-            </h3>
-            <span className="text-[11px] text-slate-500">
-              Hợp lệ: {activeProfile.valid_bookings}/{activeProfile.total_rows} (đã loại{' '}
-              {activeProfile.canceled_rows} đơn hủy)
-            </span>
-          </div>
-          {activeProfile.sample_rows.length > 0 && (
+      {/* Collapsible Calibrated Segments & Raw CSV Sample Rows */}
+      <CollapsibleSection
+        title="Chi tiết tham số hiệu chỉnh & Dữ liệu thô CSV"
+        subtitle="Xem mức giá từng phân khúc sau khi trừ hoa hồng và 8 dòng dữ liệu đầu tiên trong file CSV"
+        badge={`${activeProfile.valid_bookings}/${activeProfile.total_rows} đơn hợp lệ`}
+        defaultOpen={false}
+      >
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <div className="mb-3 flex items-center gap-2">
+              <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
+              <h4 className="text-xs font-bold text-slate-900">
+                Tham số đã hiệu chỉnh từ CSV: {activeProfile.name}
+              </h4>
+            </div>
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-[11px]">
-                <thead className="bg-slate-50 font-semibold text-slate-600">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600">
                   <tr>
-                    {Object.keys(activeProfile.sample_rows[0])
-                      .slice(0, 6)
-                      .map((col) => (
-                        <th key={col} className="px-2.5 py-2">
-                          {col}
-                        </th>
-                      ))}
+                    <th className="px-3 py-2">Phân khúc</th>
+                    <th className="px-2 py-2 text-right">Thực nhận</th>
+                    <th className="px-2 py-2 text-right">Đặt trước</th>
+                    <th className="px-2 py-2 text-right">Tỉ trọng</th>
+                    <th className="px-3 py-2 text-right">Cầu 30 ngày cuối</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-mono">
-                  {activeProfile.sample_rows.map((row, idx) => (
-                    <tr key={idx}>
-                      {Object.keys(activeProfile.sample_rows[0])
-                        .slice(0, 6)
-                        .map((col) => (
-                          <td key={col} className="px-2.5 py-1.5 text-slate-700">
-                            {String(row[col])}
-                          </td>
-                        ))}
+                <tbody className="divide-y divide-slate-100">
+                  {activeProfile.segments.map((seg) => (
+                    <tr key={seg.id}>
+                      <td className="px-3 py-2 font-semibold text-slate-800">
+                        {seg.short_name}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono text-slate-900">
+                        {formatMoney(seg.net_price, activeProfile.currency, 1)}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono text-slate-600">
+                        {seg.median_lead_days} ngày
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono text-slate-600">
+                        {seg.share_pct}%
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono font-semibold text-indigo-700">
+                        {seg.last30_expected_demand.toFixed(1)} phòng
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-xs font-bold text-slate-900">
+                Xem trước dữ liệu thô (8 dòng đầu trong CSV)
+              </h4>
+              <span className="text-[11px] text-slate-500">
+                Đã loại {activeProfile.canceled_rows} đơn hủy
+              </span>
+            </div>
+            {activeProfile.sample_rows.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-slate-50 font-semibold text-slate-600">
+                    <tr>
+                      {Object.keys(activeProfile.sample_rows[0])
+                        .slice(0, 6)
+                        .map((col) => (
+                          <th key={col} className="px-2.5 py-2">
+                            {col}
+                          </th>
+                        ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono">
+                    {activeProfile.sample_rows.map((row, idx) => (
+                      <tr key={idx}>
+                        {Object.keys(activeProfile.sample_rows[0])
+                          .slice(0, 6)
+                          .map((col) => (
+                            <td key={col} className="px-2.5 py-1.5 text-slate-700">
+                              {String(row[col])}
+                            </td>
+                          ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </CollapsibleSection>
     </div>
   );
 }

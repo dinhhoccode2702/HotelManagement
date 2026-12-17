@@ -73,6 +73,9 @@ class HotelDatasetProfile(BaseModel):
     segments: list[SegmentStats]
     daily_lambdas: dict[SegmentId, list[float]]
     sample_rows: list[dict[str, Any]]
+    months_covered: int = 0
+    monthly_demand_index: dict[int, float] = Field(default_factory=dict)
+    monthly_booking_counts: dict[int, int] = Field(default_factory=dict)
 
 
 class HotelState(BaseModel):

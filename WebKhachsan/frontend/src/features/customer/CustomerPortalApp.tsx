@@ -8,6 +8,7 @@ import type {
   UserAccount,
 } from '../../shared/types/rms';
 import { BookingCheckoutPage } from './BookingCheckoutPage';
+import { CustomerChatWidget } from './CustomerChatWidget';
 import { CustomerHomePage } from './CustomerHomePage';
 import type { CustomerSearchCriteria } from './customerUtils';
 import { LuxuryMegaNav } from './LuxuryMegaNav';
@@ -187,6 +188,8 @@ export function CustomerPortalApp({ user, onLogout }: CustomerPortalAppProps) {
         StayYield Luxury Hotels &amp; Resorts · Hệ thống định giá phòng động EMSR-b / Quy hoạch động
         (VNĐ)
       </footer>
+
+      <CustomerChatWidget activeHotelId={activeHotel?.id} search={search} />
     </div>
   );
 }

@@ -1,21 +1,25 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from fastapi import HTTPException
 
-from app.api.router import api_router
-from app.core.config import API_PREFIX, CORS_ORIGINS
+DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
-app = FastAPI(
-    title="StayYield RMS API",
-    version="1.0.0",
-    description="Backend phân bổ hạn ngạch phòng (Littlewood, EMSR-b, Quy hoạch động) & Định giá động cho khách sạn.",
-)
+if DIST_DIR.exists():
+    app.mount(
+        "/assets",
+        StaticFiles(directory=DIST_DIR / "assets"),
+        name="assets"
+    )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    @app.get("/{full_path:path}")
+    async def serve_frontend(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404)
 
-app.include_router(api_router, prefix=API_PREFIX)
+        file_path = (DIST_DIR / full_path).resolve()
+
+        if file_path.is_relative_to(DIST_DIR) and file_path.is_file():
+            return FileResponse(file_path)
+
+        return FileResponse(DIST_DIR / "index.html")
